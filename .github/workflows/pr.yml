@@ -60,6 +60,9 @@ jobs:
     - name: Checkout source code
       uses: actions/checkout@v7
 
+    - name: Set up test time zones
+      uses: ./.github/actions/setup-test-timezones
+
     - name: Cache Test262 generated suite
       uses: actions/cache@v6
       with:
@@ -126,6 +129,9 @@ jobs:
 
     - name: Checkout source code
       uses: actions/checkout@v7
+
+    - name: Set up test time zones
+      uses: ./.github/actions/setup-test-timezones
 
     - name: Test Jint.Tests
       run: dotnet test --project Jint.Tests/Jint.Tests.csproj --configuration Release --no-progress --report-github --report-github-summary-include-passed false --report-github-summary-include-skipped false

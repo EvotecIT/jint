@@ -42,6 +42,9 @@ jobs:
     # gated on success(); the "Push with dotnet" publish can fail (e.g. Feedz quota) and would then
     # skip the save, leaving the main-scoped cache empty so no PR ever gets a hit. The explicit save
     # below runs right after the suite is generated, before publishing.
+    - name: Set up test time zones
+      uses: ./.github/actions/setup-test-timezones
+
     - name: Restore Test262 generated suite
       id: cache-test262
       uses: actions/cache/restore@v6
