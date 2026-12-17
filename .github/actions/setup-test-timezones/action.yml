@@ -1,0 +1,12 @@
+name: Set up test time zones
+description: Provide the legacy IANA aliases exercised by the conformance suites
+runs:
+  using: composite
+  steps:
+    - if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        if [ ! -e /usr/share/zoneinfo/Europe/Kiev ] || [ ! -e /usr/share/zoneinfo/Asia/Calcutta ]; then
+          sudo apt-get update
+          sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends tzdata-legacy
+        fi

@@ -52,6 +52,9 @@ jobs:
     - name: Checkout source code
       uses: actions/checkout@v7
 
+    - name: Set up test time zones
+      uses: ./.github/actions/setup-test-timezones
+
     - name: Cache Test262 generated suite
       uses: actions/cache@v6
       with:
