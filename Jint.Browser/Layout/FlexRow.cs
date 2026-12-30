@@ -382,7 +382,7 @@ internal static class FlexRow
     internal sealed class Lines
     {
         // A sum of percentages that lands a hair over the line, as 3 × 33.333333% can, still fits: a layout unit is 1/64px.
-        private const double Tolerance = 1d / 64;
+        internal const double Tolerance = 1d / 64;
 
         private readonly int[] _starts;
         private readonly int[]? _lineOf;

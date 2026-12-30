@@ -1,6 +1,6 @@
 ---
 title: "Text measuring"
-description: "Give text a width, with the fonts of your process."
+description: "Give text a size, with the fonts of your process."
 ---
 `Jint.Browser` has no fonts, so text is one row high and a box around it is as wide as its parent. If you draw what a page describes, or its scripts place things beside their text, set a `TextMeasurer`:
 
@@ -17,7 +17,7 @@ Console.WriteLine((await page.BoundingBoxAsync("#home"))?.Width); // 38.4
 ```
 <!-- endSnippet -->
 
-Links, labels, flex items and popups are then as wide as their text. Heights stay rows of 16 pixels, nothing is placed inside a line, and `measureText` of a canvas keeps its estimate.
+Links, labels, flex items and popups are then as wide as their text, and paragraphs as tall, rounded up to rows of 16 pixels. The text directly inside a flex or grid container adds no height. Nothing is placed inside a line, and `measureText` of a canvas keeps its estimate.
 
 ## Write a measurer
 
@@ -105,6 +105,10 @@ A page can write a value that is not resolved, such as `calc(1px + 2%)`. Use the
 - **Do not call the page.** A call to `Page` or `Browser` from `Measure`, or a wait for one, never returns.
 - **Give the same answer each time.** A document keeps the answers. A font that the page loads is not passed on.
 - **Limit your own work.** The text comes from the page, and `MaxTaskDuration` cannot interrupt `Measure`.
+
+## Read many boxes
+
+Where a box starts follows from all text before it, and with a measurer the page works that out for each read. A script that reads every paragraph of a long article in a loop gets slower with the square of its length.
 
 ## When it fails
 

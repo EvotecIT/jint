@@ -83,7 +83,7 @@ than a browser lays out (2²⁵px). A percentage padding is of the containing bl
 The box's margins are not applied, so it stays at its parent's left edge. An inline box keeps its parent's width, unless its text is measured (below): `width` does not apply
 to it, and there is no inline flow to place it in.
 
-**Text has a width when the host measures it.** `BrowserOptions.TextMeasurer` answers how large a paragraph is at a
+**Text has a width and a height when the host measures it.** `BrowserOptions.TextMeasurer` answers how large a paragraph is at a
 width; `PageText`, one for each document, calls it and nothing else does. `Layout/FlatLayout.Text.cs` collects the text
 and asks `PageText`, which checks the page's budget around the call, wraps what the measurer throws, refuses a size that
 is negative or not finite, and keeps the answers. Without a measurer no rule below applies, no style is read for
@@ -108,13 +108,21 @@ it can be the space between two words. Then:
   fit it ([CSS 2 §10.3.5](https://www.w3.org/TR/CSS2/visudet.html#shrink-to-fit-float)), as does an `inline-flex` row with
   an `auto` width around its items and its text. Every other box keeps the width it has without a measurer: one around a
   block-level box, an image or a form control, those themselves, SVG elements, and a box with nothing to measure.
+- A box in normal flow is as tall as its text, laid out at its content width and rounded up to whole rows, all its
+  paragraphs together ([CSS 2 §10.6.3](https://www.w3.org/TR/CSS2/visudet.html#normal-block)). The rows of its inline
+  children are inside those, and the ones of its block children come after them: `max(text rows, 1 + rows of its inline
+  children) + rows of its block children`. A flex row, a column and a grid keep their one own row. Only the total changes:
+  children start at the second row, in tree order, so every box still holds its descendants. `SizeQuery.WithText` is the
+  one place that adds text to a count, and the width it wraps at has the tolerance a flex line has.
 
 Padding on an inline box inside a line is not added to the line; the box is only never narrower than that one inline box.
-Heights are still rows, a shrunk box still sits in a row of its own at its parent's left edge, `getClientRects()` is one
+A line of 20px takes two rows, three lines take four; a paragraph with many short inline children is as tall as those one
+under the other, and a shrunk box still sits in a row of its own at its parent's left edge. `getClientRects()` is one
 rectangle and a `Range` measures zeros. No box is kept between reads
 ([layout invalidation](../../docs/design/layout-invalidation.md)): text properties are not measurement properties, and a
 box that shrinks to its text would be a coupling of the rows inside it. The measurer's answers are kept: a document
-asks about equal runs at one width once, until it holds 4,096 answers or 4 million characters and starts over.
+asks about equal runs at one width once, until it holds 4,096 answers or 4 million characters and starts over. The top of
+a box follows from the text of all before it, so reading every box of a long document in a loop is quadratic.
 
 **A wrapping flex row is collected into lines.** [CSS Flexbox §9.3](https://drafts.csswg.org/css-flexbox/#algo-line-break)
 puts items on a line while their hypothetical widths — each one's basis clamped by its min and max widths — and the

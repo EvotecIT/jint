@@ -2114,8 +2114,8 @@ internal sealed partial class FlatLayout
             }
         }
 
-        // The rows a box's content takes, without what a definite height or a ratio adds: its own row and its
-        // children's, side by side in a horizontal flex row. CountRows has counted the children already.
+        // The rows a box's content takes, without what a definite height or a ratio adds: its own row, or its text's, and
+        // its children's, side by side in a horizontal flex row. CountRows has counted the children already.
         private int ContentRows(Element element)
         {
             var arrangement = FlexRow.ArrangementOf(element, cascade);
@@ -2138,7 +2138,7 @@ internal sealed partial class FlatLayout
                 rows = horizontal ? Math.Max(rows, count) : rows + count;
             }
 
-            return rows + 1;
+            return WithText(element, rows + 1);
         }
 
         /// <summary>The page's viewport, which vw, vh and rem lengths resolve against.</summary>
@@ -2202,7 +2202,8 @@ internal sealed partial class FlatLayout
 
                         if (ChildAt(ListOf(frame.Element), frame.Next) is not { } child)
                         {
-                            rows = Math.Max(rows, DefiniteRows(frame.Element, out var widthDependent));
+                            // Its text counts last, once each child has its rows: until then the count is only a lower bound.
+                            rows = Math.Max(WithText(frame.Element, rows), DefiniteRows(frame.Element, out var widthDependent));
                             result = Math.Min(rows, frame.Limit);
                             if (rows < frame.Limit && _rows.TryAdd(frame.Element, rows) && widthDependent)
                             {
@@ -2302,7 +2303,7 @@ internal sealed partial class FlatLayout
                             }
                         }
 
-                        _rows.Add(element, Math.Max(rows + 1, DefiniteRows(element, out var ratioDependent)));
+                        _rows.Add(element, Math.Max(WithText(element, rows + 1), DefiniteRows(element, out var ratioDependent)));
                         if (widthDependent || ratioDependent)
                         {
                             NoteWidthDependent(element);

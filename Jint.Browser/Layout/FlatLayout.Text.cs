@@ -3,7 +3,7 @@ using Jint.Browser.Dom.Views;
 
 namespace Jint.Browser.Layout;
 
-// What a TextMeasurer changes in the model: text has a width. Every entry here is behind one null check of the measurer,
+// What a TextMeasurer changes in the model: text has a width and a height. Every entry here is behind one null check of the measurer,
 // so that a page without one reads no style and walks no text node for it.
 internal sealed partial class FlatLayout
 {
@@ -50,6 +50,57 @@ internal sealed partial class FlatLayout
 
             return true;
         }
+
+        /// <summary>
+        /// The rows <paramref name="element"/> takes with its text, from the <paramref name="rows"/> it takes without: its
+        /// own row and its children's. The rows of its inline children are inside its text's, which has their text in its
+        /// lines (https://www.w3.org/TR/CSS2/visudet.html#line-height), and those of its block children come after them:
+        /// <c>max(text rows, 1 + rows of its inline children) + rows of its block children</c>. A flex or grid container
+        /// keeps its one own row, whatever text it holds itself.
+        /// </summary>
+        /// <remarks>Every child in flow has been counted. No child moves, and none reaches past the result.</remarks>
+        private int WithText(Element element, int rows)
+        {
+            if (pageText is null || TextRows(element) is not (> 1 and var text))
+            {
+                return rows;
+            }
+
+            var inside = 1;
+            foreach (var child in Children(element))
+            {
+                Step();
+                if (IsInlineChild(child)) inside += TryRows(child, out var known) ? known : CountRows(child);
+            }
+
+            return rows + Math.Max(0, text - inside);
+        }
+
+        // The rows of the text of a box in normal flow, wrapped at its content width: all its paragraphs, one under the
+        // other, rounded up to whole rows. 0 without text.
+        private int TextRows(Element element)
+        {
+            if (FlexRow.ArrangementOf(element, cascade) != FlexRow.Arrangement.Flow || InlineTextOf(element) is not { IsEmpty: false } text)
+            {
+                return 0;
+            }
+
+            // Padding added to a measured width and taken away again can leave just less than the text needs.
+            var available = ContentWidth(element) + FlexRow.Lines.Tolerance;
+            var height = 0d;
+            foreach (var paragraph in text.Paragraphs)
+            {
+                height += pageText!.SizeOf(paragraph, available).Height;
+            }
+
+            return (int) Math.Min(int.MaxValue / 2, Math.Ceiling(height / RowHeight));
+        }
+
+        // A child in flow whose box is in its parent's lines: an inline box, or an atomic one such as an inline-block or an image.
+        private bool IsInlineChild(Element child)
+            => cascade?.LayoutOf(child) is { } style && !IsOutOfFlow(child, cascade)
+                && CssCascade.ValueOf(style, "display") is "inline" or "inline-block" or "inline-flex" or "inline-grid"
+                && CssCascade.ValueOf(style, "float") is null or "" or "none";
 
         /// <summary>
         /// The inline content of <paramref name="element"/>'s box (https://www.w3.org/TR/CSS2/visuren.html#inline-formatting):

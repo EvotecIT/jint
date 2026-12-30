@@ -25,15 +25,16 @@ public sealed class TextMeasurerTests
             </style>
             <div><span id=x>One <b>two</b><br>three</span></div>
             """);
-        (await page.EvaluateAsync<double>("x.getBoundingClientRect().width")).Should().BePositive();
+        (await page.EvaluateAsync<double>("x.offsetWidth")).Should().BePositive();
 
         // One paragraph on each side of the <br>, each asked for its widest width, which fits.
-        measurer.Calls.Select(call => call.Available).Should().Equal(double.PositiveInfinity, double.PositiveInfinity);
-        measurer.Calls[0].Runs.Select(run => run.Text).Should().Equal("One ", "two");
-        measurer.Calls[1].Runs.Select(run => run.Text).Should().Equal("three");
-        measurer.Calls[1].Runs[0].Style.Should().Be(measurer.Calls[0].Runs[0].Style, "styles compare by value");
+        var calls = measurer.Calls.Where(call => double.IsPositiveInfinity(call.Available)).ToList();
+        calls.Should().HaveCount(2);
+        calls[0].Runs.Select(run => run.Text).Should().Equal("One ", "two");
+        calls[1].Runs.Select(run => run.Text).Should().Equal("three");
+        calls[1].Runs[0].Style.Should().Be(calls[0].Runs[0].Style, "styles compare by value");
 
-        foreach (var (element, style) in new[] { ("x", measurer.Calls[0].Runs[0].Style), ("x.querySelector('b')", measurer.Calls[0].Runs[1].Style) })
+        foreach (var (element, style) in new[] { ("x", calls[0].Runs[0].Style), ("x.querySelector('b')", calls[0].Runs[1].Style) })
         {
             (await page.EvaluateAsync<string>($$"""
                 (() => { const s = getComputedStyle({{element}});
@@ -42,7 +43,7 @@ public sealed class TextMeasurerTests
                 $"{style.FontFamily}|{style.FontSize}px|{style.FontWeight}|{style.FontStyle}|{style.LineHeight}|{style.LetterSpacing}|{style.WordSpacing}|{style.WhiteSpace}|{style.TextTransform}|{style.Direction}"));
         }
 
-        measurer.Calls[0].Runs[1].Style.Should().Be(new TextStyle
+        calls[0].Runs[1].Style.Should().Be(new TextStyle
         {
             FontFamily = "Arial, sans-serif", FontSize = 14, FontWeight = "700", FontStyle = "italic", LineHeight = "21px",
             LetterSpacing = "1.4px", WordSpacing = "2px", WhiteSpace = "pre-wrap", TextTransform = "uppercase", Direction = "rtl",
@@ -72,7 +73,8 @@ public sealed class TextMeasurerTests
         var page = await browser.NewPageAsync();
         await page.SetContentAsync("<div style='display:flex'><b>Save</b><b>Save</b><b id=x>Save</b></div>");
         (await page.EvaluateAsync<double>("x.getBoundingClientRect().x")).Should().Be(80);
-        measurer.Calls.Select(call => call.Available).Should().BeEquivalentTo([double.PositiveInfinity, 0d]);
+        // Its max-content and its min-content width, and its height at the width it got.
+        measurer.Calls.Select(call => Math.Round(call.Available)).Should().BeEquivalentTo([double.PositiveInfinity, 0d, 40d]);
 
         measurer.Calls.Clear();
         (await page.EvaluateAsync<double>("x.getBoundingClientRect().x")).Should().Be(80);
